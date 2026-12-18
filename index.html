@@ -1,0 +1,616 @@
+(() => {
+  "use strict";
+
+  const PAPER_COLORS = [
+    { id: "blue", name: "Pastel Blue", front: "#a8d0ee", back: "#f7f3eb", edge: "#7aa6cf" },
+    { id: "pink", name: "Pastel Pink", front: "#f2c1cf", back: "#fdf8f4", edge: "#cf8da1" },
+    { id: "yellow", name: "Pastel Yellow", front: "#f5e39e", back: "#fcfaf2", edge: "#d4b95e" },
+    { id: "mint", name: "Mint", front: "#b3e0cc", back: "#f7fbf8", edge: "#78b59b" },
+    { id: "lavender", name: "Lavender", front: "#cfc4e8", back: "#f9f7fc", edge: "#9c8bc4" },
+    { id: "coral", name: "Coral", front: "#f2b09b", back: "#fdf7f3", edge: "#cf8067" },
+    { id: "ivory", name: "Ivory", front: "#f0e8da", back: "#fffdf9", edge: "#c7bba6" },
+    { id: "navy", name: "Navy", front: "#3c5473", back: "#ece6dc", edge: "#26384f" },
+  ];
+
+  // 종이나라 정통 종이학 13단계 실제 좌표 시퀀스
+  const STEPS = [
+    {
+      num: 1,
+      title: "삼각형으로 반 접기",
+      desc: "오른쪽 꼭짓점을 왼쪽 꼭짓점으로 드래그하세요.",
+      hint: "빛나는 오른쪽 끝을 잡아 왼쪽 끝까지 쭉 끌어오세요.",
+      foldLine: { x1: 200, y1: 80, x2: 200, y2: 290 },
+      basePoly: [[200, 80], [50, 290], [200, 290]],
+      flapPoly: [[200, 80], [350, 290], [200, 290]],
+      handle: { x: 350, y: 290 },
+      target: { x: 50, y: 290 },
+      duration: 500,
+      resultPolys: [{ pts: [[200, 80], [50, 290], [200, 290]], side: "front" }],
+    },
+    {
+      num: 2,
+      title: "주머니 벌려 눌러 접기",
+      desc: "위쪽 꼭짓점을 잡고 오른쪽으로 펼쳐 눌러 접으세요.",
+      hint: "화살표 안쪽을 벌려 사각형 모양이 되도록 오른쪽으로 당기세요.",
+      foldLine: { x1: 200, y1: 80, x2: 200, y2: 290 },
+      basePoly: [[200, 80], [50, 290], [200, 290]],
+      flapPoly: [[200, 80], [115, 200], [200, 290]],
+      handle: { x: 115, y: 200 },
+      target: { x: 285, y: 200 },
+      duration: 520,
+      resultPolys: [
+        { pts: [[200, 80], [50, 290], [200, 290]], side: "front" },
+        { pts: [[200, 80], [295, 190], [200, 290]], side: "back" },
+      ],
+    },
+    {
+      num: 3,
+      title: "뒤집기",
+      desc: "종이를 뒤집기 위해 오른쪽 끝을 왼쪽으로 넘겨주세요.",
+      hint: "종이 전체를 반대면으로 뒤집는 동작입니다.",
+      foldLine: { x1: 200, y1: 80, x2: 200, y2: 290 },
+      basePoly: [[200, 80], [105, 190], [200, 290]],
+      flapPoly: [[200, 80], [295, 190], [200, 290]],
+      handle: { x: 295, y: 190 },
+      target: { x: 105, y: 190 },
+      duration: 520,
+      resultPolys: [
+        { pts: [[200, 80], [105, 190], [200, 290], [295, 190]], side: "front" },
+      ],
+    },
+    {
+      num: 4,
+      title: "반대쪽도 눌러 접기",
+      desc: "왼쪽 꼭짓점을 오른쪽으로 펼쳐 사각 기본형을 완성하세요.",
+      hint: "반대쪽 주머니도 펼쳐서 정사각형(다이아몬드) 모양을 만드세요.",
+      foldLine: { x1: 200, y1: 80, x2: 200, y2: 290 },
+      basePoly: [[200, 80], [295, 190], [200, 290]],
+      flapPoly: [[200, 80], [105, 190], [200, 290]],
+      handle: { x: 105, y: 190 },
+      target: { x: 295, y: 190 },
+      duration: 520,
+      resultPolys: [
+        { pts: [[200, 75], [305, 185], [200, 305], [95, 185]], side: "front" },
+      ],
+    },
+    {
+      num: 5,
+      title: "아이스크림 접기 (앞면)",
+      desc: "양쪽 모서리를 가운데 선에 맞춰 접어 올리세요.",
+      hint: "오른쪽 꼭짓점을 가운데 수직선으로 드래그하세요.",
+      foldLine: { x1: 200, y1: 75, x2: 245, y2: 255 },
+      basePoly: [[200, 75], [200, 305], [95, 185]],
+      flapPoly: [[200, 75], [305, 185], [200, 305]],
+      handle: { x: 305, y: 185 },
+      target: { x: 200, y: 185 },
+      duration: 480,
+      resultPolys: [
+        { pts: [[200, 75], [250, 245], [200, 305], [150, 245]], side: "front" },
+        { pts: [[200, 75], [250, 245], [200, 190]], side: "back" },
+        { pts: [[200, 75], [150, 245], [200, 190]], side: "back" },
+      ],
+    },
+    {
+      num: 6,
+      title: "위쪽 뾰족하게 접기",
+      desc: "아래쪽 꼭짓점을 위로 들어 올려 윗선을 따라 접으세요.",
+      hint: "아래쪽 끝을 위로 쭉 끌어올려 긴 마름모 모양으로 만드세요.",
+      foldLine: { x1: 150, y1: 190, x2: 250, y2: 190 },
+      basePoly: [[200, 75], [250, 190], [150, 190]],
+      flapPoly: [[150, 190], [250, 190], [200, 315]],
+      handle: { x: 200, y: 315 },
+      target: { x: 200, y: 65 },
+      duration: 560,
+      resultPolys: [
+        { pts: [[200, 65], [248, 190], [200, 315], [152, 190]], side: "front" },
+      ],
+    },
+    {
+      num: 7,
+      title: "뒤쪽도 똑같이 접기",
+      desc: "종이를 돌려 뒷면도 길쭉한 마름모로 접습니다.",
+      hint: "오른쪽 모서리를 왼쪽으로 드래그해서 뒷면을 맞추세요.",
+      foldLine: { x1: 200, y1: 65, x2: 200, y2: 315 },
+      basePoly: [[200, 65], [152, 190], [200, 315]],
+      flapPoly: [[200, 65], [248, 190], [200, 315]],
+      handle: { x: 248, y: 190 },
+      target: { x: 152, y: 190 },
+      duration: 500,
+      resultPolys: [
+        { pts: [[200, 65], [248, 190], [200, 315], [152, 190]], side: "front" },
+      ],
+    },
+    {
+      num: 8,
+      title: "길쭉한 마름모 완성",
+      desc: "오른쪽 아래 가장자리를 가운데 선에 맞춰 좁게 접으세요.",
+      hint: "학의 목과 꼬리가 될 수 있도록 얇게 접어줍니다.",
+      foldLine: { x1: 200, y1: 65, x2: 222, y2: 250 },
+      basePoly: [[200, 65], [200, 315], [152, 190]],
+      flapPoly: [[200, 65], [248, 190], [200, 315]],
+      handle: { x: 248, y: 190 },
+      target: { x: 200, y: 190 },
+      duration: 480,
+      resultPolys: [
+        { pts: [[200, 65], [228, 220], [200, 325], [172, 220]], side: "front" },
+      ],
+    },
+    {
+      num: 9,
+      title: "왼쪽도 좁게 접기",
+      desc: "왼쪽 아래 가장자리를 가운데 선에 맞춰 접으세요.",
+      hint: "오른쪽과 대칭이 되도록 안쪽으로 접어줍니다.",
+      foldLine: { x1: 200, y1: 65, x2: 178, y2: 250 },
+      basePoly: [[200, 65], [228, 220], [200, 325]],
+      flapPoly: [[200, 65], [172, 220], [200, 325]],
+      handle: { x: 172, y: 220 },
+      target: { x: 200, y: 220 },
+      duration: 480,
+      resultPolys: [
+        { pts: [[200, 65], [232, 200], [200, 330], [168, 200]], side: "front" },
+      ],
+    },
+    {
+      num: 10,
+      title: "뒷면도 좁게 접기",
+      desc: "오른쪽 옆면을 넘겨 뒷면도 똑같이 좁게 접습니다.",
+      hint: "아래쪽 양 갈래가 얇아지는 단계입니다.",
+      foldLine: { x1: 200, y1: 65, x2: 200, y2: 330 },
+      basePoly: [[200, 65], [168, 200], [200, 330]],
+      flapPoly: [[200, 65], [232, 200], [200, 330]],
+      handle: { x: 232, y: 200 },
+      target: { x: 168, y: 200 },
+      duration: 500,
+      resultPolys: [
+        { pts: [[200, 65], [235, 195], [200, 260], [165, 195]], side: "front" },
+        { pts: [[200, 260], [172, 335], [188, 205]], side: "front" },
+        { pts: [[200, 260], [228, 335], [212, 205]], side: "front" },
+      ],
+    },
+    {
+      num: 11,
+      title: "안쪽으로 접기 (꼬리)",
+      desc: "왼쪽 아래 다리를 위로 꺾어 안쪽 접기하세요.",
+      hint: "왼쪽 아래 끝을 비스듬히 위로 올려 꼬리를 만듭니다.",
+      foldLine: { x1: 168, y1: 205, x2: 196, y2: 235 },
+      basePoly: [[200, 65], [235, 195], [200, 255], [165, 195]],
+      flapPoly: [[172, 335], [188, 205], [200, 255]],
+      handle: { x: 172, y: 335 },
+      target: { x: 105, y: 120 },
+      duration: 560,
+      resultPolys: [
+        { pts: [[200, 65], [235, 195], [200, 255], [165, 195]], side: "front" },
+        { pts: [[168, 205], [105, 120], [185, 225]], side: "front" },
+        { pts: [[200, 255], [228, 335], [212, 205]], side: "front" },
+      ],
+    },
+    {
+      num: 12,
+      title: "안쪽으로 접기 (목과 머리)",
+      desc: "오른쪽 아래 다리를 위로 올려 학의 목을 세우세요.",
+      hint: "오른쪽 끝을 위로 길게 올려 머리 위치를 잡아줍니다.",
+      foldLine: { x1: 204, y1: 235, x2: 232, y2: 205 },
+      basePoly: [[200, 65], [235, 195], [200, 255], [165, 195]],
+      flapPoly: [[228, 335], [212, 205], [200, 255]],
+      handle: { x: 228, y: 335 },
+      target: { x: 295, y: 115 },
+      duration: 560,
+      resultPolys: [
+        { pts: [[200, 65], [235, 195], [200, 255], [165, 195]], side: "front" },
+        { pts: [[168, 205], [105, 120], [185, 225]], side: "front" },
+        { pts: [[232, 205], [295, 115], [215, 225]], side: "front" },
+      ],
+    },
+    {
+      num: 13,
+      title: "날개 펴고 부리 접기 (완성)",
+      desc: "위쪽 날개를 아래로 내려 입체적인 학을 완성하세요!",
+      hint: "맨 위 꼭짓점을 아래로 당기면 날개가 활짝 펴집니다.",
+      foldLine: { x1: 165, y1: 180, x2: 235, y2: 180 },
+      basePoly: [[168, 205], [105, 120], [185, 225]],
+      flapPoly: [[165, 180], [235, 180], [200, 65]],
+      handle: { x: 200, y: 65 },
+      target: { x: 200, y: 260 },
+      duration: 620,
+      resultPolys: [
+        { pts: [[200, 175], [88, 95], [168, 196]], side: "front" },
+        { pts: [[200, 175], [312, 100], [232, 196]], side: "front" },
+        { pts: [[168, 196], [112, 275], [146, 205]], side: "front" },
+        { pts: [[232, 196], [288, 260], [260, 200]], side: "front" },
+      ],
+    },
+  ];
+
+  // State
+  const state = {
+    selectedColor: PAPER_COLORS[0],
+    stepIndex: 0,
+    completedSteps: new Set(),
+    undoStack: [],
+    redoStack: [],
+    isDragging: false,
+    isAnimating: false,
+    progress: 0,
+    hintVisible: false,
+    rotX: 8,
+    rotY: -12,
+  };
+
+  const screens = {
+    welcome: document.getElementById("screen-welcome"),
+    color: document.getElementById("screen-color"),
+    fold: document.getElementById("screen-fold"),
+    complete: document.getElementById("screen-complete"),
+  };
+
+  const els = {
+    swatchGrid: document.getElementById("swatch-grid"),
+    previewSheet: document.getElementById("preview-sheet"),
+    previewCorner: document.getElementById("preview-fold-corner"),
+    colorName: document.getElementById("selected-color-name"),
+    stepBadge: document.getElementById("step-badge"),
+    stepTitle: document.getElementById("step-title"),
+    stepDesc: document.getElementById("step-desc"),
+    progressFill: document.getElementById("progress-fill"),
+    svg: document.getElementById("origami-svg"),
+    layerBase: document.getElementById("layer-base"),
+    layerCrease: document.getElementById("layer-crease"),
+    layerFlap: document.getElementById("layer-flap"),
+    layerHint: document.getElementById("layer-hint"),
+    layerHandle: document.getElementById("layer-handle"),
+    hintBanner: document.getElementById("gesture-hint-banner"),
+    toast: document.getElementById("stage-toast"),
+    btnPrev: document.getElementById("btn-prev"),
+    btnNext: document.getElementById("btn-next"),
+    btnUndo: document.getElementById("btn-undo"),
+    btnRedo: document.getElementById("btn-redo"),
+    btnReplay: document.getElementById("btn-replay"),
+    btnHint: document.getElementById("btn-hint"),
+    btnAuto: document.getElementById("btn-auto"),
+    craneViewer: document.getElementById("crane-viewer"),
+    crane3dWrap: document.getElementById("crane-3d-wrap"),
+  };
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const createSvgEl = (tag, attrs = {}) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+  const ptsToStr = (pts) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function reflectPoint(p, line) {
+    const { x1, y1, x2, y2 } = line;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy || 1;
+    const t = ((p[0] - x1) * dx + (p[1] - y1) * dy) / lenSq;
+    return [2 * (x1 + t * dx) - p[0], 2 * (y1 + t * dy) - p[1]];
+  }
+
+  function getSvgPoint(evt) {
+    const rect = els.svg.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) / rect.width) * 400,
+      y: ((evt.clientY - rect.top) / rect.height) * 400,
+    };
+  }
+
+  function showScreen(name) {
+    Object.values(screens).forEach((s) => s.classList.remove("active"));
+    screens[name].classList.add("active");
+  }
+
+  function initSwatches() {
+    els.swatchGrid.innerHTML = "";
+    PAPER_COLORS.forEach((color) => {
+      const btn = document.createElement("button");
+      btn.className = "swatch" + (color.id === state.selectedColor.id ? " selected" : "");
+      btn.type = "button";
+      btn.innerHTML = `
+        <span class="swatch-circle" style="background:${color.front}"></span>
+        <span class="swatch-name">${color.name}</span>
+      `;
+      btn.addEventListener("click", () => {
+        state.selectedColor = color;
+        initSwatches();
+        if (screens.fold.classList.contains("active")) renderStep();
+        if (screens.complete.classList.contains("active")) applyFinalCraneColor();
+      });
+      els.swatchGrid.appendChild(btn);
+    });
+    els.previewSheet.setAttribute("fill", state.selectedColor.front);
+    els.previewCorner.setAttribute("fill", state.selectedColor.back);
+    els.colorName.textContent = state.selectedColor.name;
+  }
+
+  function renderStep() {
+    const step = STEPS[state.stepIndex];
+    const done = state.completedSteps.has(state.stepIndex);
+    state.progress = done ? 1 : 0;
+
+    const padded = String(step.num).padStart(2, "0");
+    const total = String(STEPS.length).padStart(2, "0");
+    els.stepBadge.textContent = `Step ${padded} / ${total}`;
+    els.stepTitle.textContent = `Step ${padded}: ${step.title}`;
+    els.stepDesc.textContent = step.desc;
+
+    els.progressFill.style.width = `${((state.stepIndex + (done ? 1 : 0)) / STEPS.length) * 100}%`;
+    els.btnPrev.disabled = state.stepIndex === 0;
+    els.btnNext.disabled = !done;
+    els.btnNext.textContent = state.stepIndex === STEPS.length - 1 ? "완성 보기" : "다음 단계";
+    els.btnUndo.disabled = state.undoStack.length === 0;
+    els.btnRedo.disabled = state.redoStack.length === 0;
+
+    els.hintBanner.textContent = step.hint;
+    els.hintBanner.classList.toggle("hidden", !state.hintVisible);
+    els.toast.textContent = done
+      ? "접기 완료! '다음 단계'를 눌러 계속하세요."
+      : "빛나는 꼭짓점을 직접 잡고 화살표 방향으로 드래그하세요.";
+
+    drawPaper(step, state.progress);
+  }
+
+  function drawPaper(step, t) {
+    const { front, back, edge } = state.selectedColor;
+    els.layerBase.innerHTML = "";
+    els.layerCrease.innerHTML = "";
+    els.layerFlap.innerHTML = "";
+    els.layerHint.innerHTML = "";
+    els.layerHandle.innerHTML = "";
+
+    if (t >= 1 && state.completedSteps.has(state.stepIndex) && !state.isAnimating) {
+      step.resultPolys.forEach((poly) => {
+        els.layerBase.appendChild(
+          createSvgEl("polygon", {
+            points: ptsToStr(poly.pts),
+            fill: poly.side === "back" ? back : front,
+            stroke: "rgba(255,255,255,0.85)",
+            "stroke-width": "1.6",
+            "stroke-linejoin": "round",
+          })
+        );
+      });
+      return;
+    }
+
+    els.layerBase.appendChild(
+      createSvgEl("polygon", {
+        points: ptsToStr(step.basePoly),
+        fill: front,
+        stroke: "rgba(255,255,255,0.8)",
+        "stroke-width": "1.5",
+        "stroke-linejoin": "round",
+      })
+    );
+
+    els.layerCrease.appendChild(
+      createSvgEl("line", {
+        x1: step.foldLine.x1,
+        y1: step.foldLine.y1,
+        x2: step.foldLine.x2,
+        y2: step.foldLine.y2,
+        stroke: edge,
+        "stroke-width": "2.2",
+        "stroke-dasharray": "6 5",
+        opacity: "0.8",
+      })
+    );
+
+    const movingPts = step.flapPoly.map((p) => {
+      const rp = reflectPoint(p, step.foldLine);
+      return [lerp(p[0], rp[0], t), lerp(p[1], rp[1], t)];
+    });
+
+    els.layerFlap.appendChild(
+      createSvgEl("polygon", {
+        points: ptsToStr(movingPts),
+        fill: t > 0.5 ? back : front,
+        stroke: "rgba(255,255,255,0.9)",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round",
+      })
+    );
+
+    els.layerFlap.appendChild(
+      createSvgEl("polygon", {
+        points: ptsToStr(movingPts),
+        fill: "url(#frontShade)",
+        opacity: String(Math.sin(t * Math.PI) * 0.7),
+        "pointer-events": "none",
+      })
+    );
+
+    if (t < 0.99 && !state.isAnimating) {
+      els.layerHint.appendChild(
+        createSvgEl("circle", {
+          cx: step.target.x,
+          cy: step.target.y,
+          r: "11",
+          fill: "none",
+          stroke: edge,
+          "stroke-width": "2",
+          "stroke-dasharray": "4 3",
+          opacity: "0.8",
+        })
+      );
+
+      els.layerHint.appendChild(
+        createSvgEl("line", {
+          x1: step.handle.x,
+          y1: step.handle.y,
+          x2: step.target.x,
+          y2: step.target.y,
+          stroke: edge,
+          "stroke-width": "2",
+          "stroke-dasharray": "5 5",
+          opacity: state.hintVisible ? "0.95" : "0.5",
+        })
+      );
+
+      const hx = lerp(step.handle.x, step.target.x, t);
+      const hy = lerp(step.handle.y, step.target.y, t);
+
+      els.layerHandle.appendChild(
+        createSvgEl("circle", {
+          cx: hx,
+          cy: hy,
+          r: "20",
+          fill: "rgba(255,255,255,0.35)",
+          stroke: edge,
+          "stroke-width": "2",
+          class: "handle-pulse",
+        })
+      );
+      els.layerHandle.appendChild(
+        createSvgEl("circle", {
+          cx: hx,
+          cy: hy,
+          r: "10",
+          fill: edge,
+          stroke: "#fff",
+          "stroke-width": "2.5",
+          style: "cursor: grab;",
+        })
+      );
+    }
+  }
+
+  function animateFold(fromT, toT, duration, onDone) {
+    const step = STEPS[state.stepIndex];
+    state.isAnimating = true;
+    const start = performance.now();
+
+    function frame(now) {
+      const ratio = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - ratio, 3);
+      state.progress = lerp(fromT, toT, eased);
+      drawPaper(step, state.progress);
+      if (ratio < 1) requestAnimationFrame(frame);
+      else {
+        state.isAnimating = false;
+        if (onDone) onDone();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function completeCurrentStep() {
+    if (!state.completedSteps.has(state.stepIndex)) {
+      state.undoStack.push(state.stepIndex);
+      state.redoStack = [];
+      state.completedSteps.add(state.stepIndex);
+    }
+    state.hintVisible = false;
+    renderStep();
+  }
+
+  // Pointer Events (마우스/터치 직접 드래그)
+  let activePointerId = null;
+
+  els.svg.addEventListener("pointerdown", (evt) => {
+    if (state.isAnimating || state.completedSteps.has(state.stepIndex)) return;
+    const step = STEPS[state.stepIndex];
+    const pt = getSvgPoint(evt);
+    if (Math.hypot(pt.x - step.handle.x, pt.y - step.handle.y) > 70) return;
+
+    activePointerId = evt.pointerId;
+    state.isDragging = true;
+    els.svg.setPointerCapture(evt.pointerId);
+    evt.preventDefault();
+  });
+
+  els.svg.addEventListener("pointermove", (evt) => {
+    if (!state.isDragging || evt.pointerId !== activePointerId) return;
+    const step = STEPS[state.stepIndex];
+    const pt = getSvgPoint(evt);
+    const vx = step.target.x - step.handle.x;
+    const vy = step.target.y - step.handle.y;
+    const vLenSq = vx * vx + vy * vy || 1;
+    state.progress = Math.max(0, Math.min(1, ((pt.x - step.handle.x) * vx + (pt.y - step.handle.y) * vy) / vLenSq));
+    drawPaper(step, state.progress);
+    evt.preventDefault();
+  });
+
+  function endDrag(evt) {
+    if (!state.isDragging || evt.pointerId !== activePointerId) return;
+    state.isDragging = false;
+    try { els.svg.releasePointerCapture(evt.pointerId); } catch (_) {}
+    activePointerId = null;
+
+    const step = STEPS[state.stepIndex];
+    if (state.progress >= 0.6) {
+      animateFold(state.progress, 1, step.duration * (1 - state.progress + 0.2), completeCurrentStep);
+    } else {
+      animateFold(state.progress, 0, 250);
+    }
+  }
+  els.svg.addEventListener("pointerup", endDrag);
+  els.svg.addEventListener("pointercancel", endDrag);
+
+  function applyFinalCraneColor() {
+    const { front, back, edge } = state.selectedColor;
+    document.getElementById("fc-wing-l").setAttribute("fill", front);
+    document.getElementById("fc-wing-r").setAttribute("fill", front);
+    document.getElementById("fc-body").setAttribute("fill", edge);
+    document.getElementById("fc-tail").setAttribute("fill", front);
+    document.getElementById("fc-neck").setAttribute("fill", front);
+    document.getElementById("fc-head").setAttribute("fill", back);
+  }
+
+  let rotDragging = false, lastX = 0, lastY = 0;
+  els.craneViewer.addEventListener("pointerdown", (e) => {
+    rotDragging = true; lastX = e.clientX; lastY = e.clientY;
+    els.craneViewer.setPointerCapture(e.pointerId);
+  });
+  els.craneViewer.addEventListener("pointermove", (e) => {
+    if (!rotDragging) return;
+    state.rotY += (e.clientX - lastX) * 0.6;
+    state.rotX = Math.max(-45, Math.min(45, state.rotX - (e.clientY - lastY) * 0.6));
+    lastX = e.clientX; lastY = e.clientY;
+    els.crane3dWrap.style.transform = `rotateX(${state.rotX}deg) rotateY(${state.rotY}deg)`;
+  });
+  els.craneViewer.addEventListener("pointerup", () => { rotDragging = false; });
+
+  document.getElementById("btn-to-colors").addEventListener("click", () => showScreen("color"));
+  document.getElementById("btn-back-welcome").addEventListener("click", () => showScreen("welcome"));
+  document.getElementById("btn-start-folding").addEventListener("click", () => { showScreen("fold"); renderStep(); });
+  document.getElementById("btn-exit-color").addEventListener("click", () => showScreen("color"));
+  els.btnPrev.addEventListener("click", () => { if (state.stepIndex > 0) { state.stepIndex--; renderStep(); } });
+  els.btnNext.addEventListener("click", () => {
+    if (state.stepIndex < STEPS.length - 1) { state.stepIndex++; renderStep(); }
+    else { applyFinalCraneColor(); showScreen("complete"); }
+  });
+  els.btnUndo.addEventListener("click", () => {
+    if (!state.undoStack.length) return;
+    const u = state.undoStack.pop();
+    state.redoStack.push(u); state.completedSteps.delete(u); state.stepIndex = u; renderStep();
+  });
+  els.btnRedo.addEventListener("click", () => {
+    if (!state.redoStack.length) return;
+    const r = state.redoStack.pop();
+    state.undoStack.push(r); state.completedSteps.add(r); state.stepIndex = r; renderStep();
+  });
+  els.btnReplay.addEventListener("click", () => {
+    if (state.isAnimating) return;
+    const wasDone = state.completedSteps.has(state.stepIndex);
+    state.completedSteps.delete(state.stepIndex);
+    animateFold(0, 1, STEPS[state.stepIndex].duration, () => {
+      if (wasDone) state.completedSteps.add(state.stepIndex);
+      renderStep();
+    });
+  });
+  els.btnHint.addEventListener("click", () => { state.hintVisible = !state.hintVisible; renderStep(); });
+  els.btnAuto.addEventListener("click", () => {
+    if (state.isAnimating) return;
+    animateFold(state.progress, 1, STEPS[state.stepIndex].duration, completeCurrentStep);
+  });
+  document.getElementById("btn-fold-again").addEventListener("click", () => {
+    state.stepIndex = 0; state.completedSteps.clear(); state.undoStack = []; state.redoStack = [];
+    showScreen("fold"); renderStep();
+  });
+  document.getElementById("btn-choose-another").addEventListener("click", () => showScreen("color"));
+
+  initSwatches();
+})();
